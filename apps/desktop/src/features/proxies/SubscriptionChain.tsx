@@ -5,9 +5,11 @@ import type { ProxyServer } from '@/ipc/types';
 import { Button } from '@/ui/Button';
 import { Select, SelectItem } from '@/ui/Select';
 import { TextField } from '@/ui/TextField';
+import { type ChainEdit, ChainSettingsForm } from './ChainSettingsForm';
 import styles from './ProxiesPage.module.css';
 
 interface Catalog {
+  source?: string | null;
   relays: { name: string; transport: string | null; supported: boolean }[];
   exits: string[];
 }
@@ -34,6 +36,7 @@ const call = <T,>(action: object) => invoke<T>('subscription_chain', { action })
 export function SubscriptionChain({ proxies }: { proxies: ProxyServer[] }) {
   const [open, setOpen] = useState(false);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [editor, setEditor] = useState<ChainEdit['kind'] | null>(null);
   const [profile, setProfile] = useState('赔钱机场');
   const [saved, setSaved] = useState(lastSelection);
   const [relay, setRelay] = useState(saved?.relay ?? '');
@@ -69,7 +72,7 @@ export function SubscriptionChain({ proxies }: { proxies: ProxyServer[] }) {
     const selection = { id: proxy.id, relay, exit };
     setSaved(selection);
     localStorage.setItem(key, JSON.stringify(selection));
-    setMessage('已应用。账号可在代理设置中选择「订阅代理链」。');
+    setMessage('已应用。点下方「订阅代理链」旁的测试按钮可查看出口 IP。');
   }
 
   return (
@@ -79,6 +82,7 @@ export function SubscriptionChain({ proxies }: { proxies: ProxyServer[] }) {
         aria-expanded={open}
         onPress={() => {
           setOpen(!open);
+          setEditor(null);
           if (!open) void run(() => load({ kind: 'list' }));
         }}
       >
@@ -88,6 +92,51 @@ export function SubscriptionChain({ proxies }: { proxies: ProxyServer[] }) {
         <>
           {catalog ? (
             <>
+              {catalog.source && <p>机场订阅：{catalog.source}</p>}
+              <div className={styles.chainActions}>
+                <Button
+                  isDisabled={busy}
+                  onPress={() => {
+                    setMessage('');
+                    setEditor('replaceSubscription');
+                  }}
+                >
+                  更换机场订阅
+                </Button>
+                <Button
+                  isDisabled={busy}
+                  onPress={() => {
+                    setMessage('');
+                    setEditor('addExit');
+                  }}
+                >
+                  添加 Webshare 出口
+                </Button>
+              </div>
+              {editor && (
+                <ChainSettingsForm
+                  key={editor}
+                  kind={editor}
+                  busy={busy}
+                  onCancel={() => {
+                    setEditor(null);
+                    setMessage('');
+                  }}
+                  onSave={(edit) =>
+                    void run(async () => {
+                      await load(edit);
+                      if (edit.kind === 'replaceSubscription') {
+                        setRelay('');
+                        setMessage('已导入新订阅。请选择中转，再点「应用代理链」。');
+                      } else {
+                        setExit(edit.name);
+                        setMessage('已选中新出口。点「应用代理链」后生效。');
+                      }
+                      setEditor(null);
+                    })
+                  }
+                />
+              )}
               <Select
                 label={`机场中转（${catalog.relays.length} 个节点）`}
                 value={selected?.name ?? null}
@@ -134,7 +183,7 @@ export function SubscriptionChain({ proxies }: { proxies: ProxyServer[] }) {
                 </Button>
                 <Button
                   variant="primary"
-                  isDisabled={busy || !selected || !exit}
+                  isDisabled={busy || !!editor || !selected || !exit}
                   onPress={() => void run(apply)}
                 >
                   应用代理链

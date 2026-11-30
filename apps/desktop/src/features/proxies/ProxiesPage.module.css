@@ -12,3 +12,9 @@
   display: flex;
   gap: 8px;
 }
+
+.chainForm {
+  display: grid;
+  gap: 10px;
+  width: min(100%, 28rem);
+}

@@ -10,6 +10,8 @@ pub(super) type Result<T> = std::result::Result<T, &'static str>;
 #[derive(Deserialize, Serialize)]
 pub(super) struct Catalog {
     pub(super) url: String,
+    #[serde(default)]
+    pub(super) source: Option<String>,
     pub(super) relays: BTreeMap<String, Value>,
     pub(super) exits: BTreeMap<String, Value>,
 }
@@ -114,6 +116,19 @@ fn relay(n: &Value) -> Result<Value> {
     )
 }
 
+pub(super) fn webshare(port: u16, user: &str, pass: &str) -> Result<Value> {
+    if port == 0
+        || [user, pass]
+            .iter()
+            .any(|s| s.is_empty() || s.len() > 255 || s.chars().any(char::is_control))
+    {
+        return Err("请检查 Webshare 的端口、用户名和密码");
+    }
+    Ok(
+        json!({"tag":ENTRY_TAG,"protocol":"http","settings":{"address":"p.webshare.io","port":port,"user":user,"pass":pass},"streamSettings":{"sockopt":{"dialerProxy":"proxy-1"}}}),
+    )
+}
+
 pub(super) fn exits(bytes: &[u8]) -> Result<BTreeMap<String, Value>> {
     let mut exits = BTreeMap::new();
     for n in parse(bytes)? {
@@ -123,7 +138,7 @@ pub(super) fn exits(bytes: &[u8]) -> Result<BTreeMap<String, Value>> {
         {
             continue;
         }
-        let exit = json!({"tag":ENTRY_TAG,"protocol":"http","settings":{"address":n["server"],"port":port(&n)?,"user":text(&n,"username")?,"pass":text(&n,"password")?},"streamSettings":{"sockopt":{"dialerProxy":"proxy-1"}}});
+        let exit = webshare(port(&n)?, text(&n, "username")?, text(&n, "password")?)?;
         if exits.insert(text(&n, "name")?.to_owned(), exit).is_some() {
             return Err("Webshare 出口名称重复");
         }
@@ -146,7 +161,7 @@ impl Catalog {
             .map_err(|_| "代理链无效或超过配置大小限制")
     }
     pub(super) fn summary(&self) -> Value {
-        json!({"relays":self.relays.iter().map(|(name,v)|json!({"name":name,"transport":v.pointer("/streamSettings/security"),"supported":self.exits.keys().any(|exit|self.chain(name,exit).is_ok())})).collect::<Vec<_>>(),"exits":self.exits.keys().collect::<Vec<_>>()})
+        json!({"source":self.source,"relays":self.relays.iter().map(|(name,v)|json!({"name":name,"transport":v.pointer("/streamSettings/security"),"supported":self.exits.keys().any(|exit|self.chain(name,exit).is_ok())})).collect::<Vec<_>>(),"exits":self.exits.keys().collect::<Vec<_>>()})
     }
 }
 
@@ -166,6 +181,7 @@ mod tests {
     fn chain_dials_only_the_selected_relay_and_rechecks_size() {
         let mut c = Catalog {
             url: String::new(),
+            source: None,
             relays: BTreeMap::from([(
                 "selected".into(),
                 json!({"tag":"proxy-1","protocol":"vless","settings":{"address":"relay.example","port":443},"streamSettings":{"network":"ws","security":"tls"}}),

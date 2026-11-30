@@ -40,3 +40,59 @@ it('requires a new choice when refresh removes the applied relay', async () => {
     { action: { kind: 'refresh' } },
   ]);
 });
+
+const current = {
+  exits: ['Webshare'],
+  relays: [{ name: 'Tokyo', transport: 'reality', supported: true }],
+};
+
+function existingChain() {
+  localStorage.setItem(
+    'cm:subscription-chain',
+    JSON.stringify({ id: 'chain', relay: 'Tokyo', exit: 'Webshare' }),
+  );
+  return renderWithProviders(<SubscriptionChain proxies={[{ id: 'chain' } as ProxyServer]} />);
+}
+
+it('keeps the active chain on download error and requires a relay choice even if names overlap', async () => {
+  vi.mocked(invoke)
+    .mockResolvedValueOnce(current)
+    .mockRejectedValueOnce(new Error('订阅下载失败'))
+    .mockResolvedValueOnce({ ...current, source: '新机场' });
+  const { user } = existingChain();
+  await user.click(await screen.findByRole('button', { name: 'Clash 订阅代理链' }));
+  await user.click(await screen.findByRole('button', { name: '更换机场订阅' }));
+  await user.type(screen.getByLabelText('新机场名称'), '新机场');
+  await user.type(screen.getByLabelText('Clash 订阅地址'), 'https://subscription.example/clash');
+  await user.click(screen.getByRole('button', { name: '导入新订阅' }));
+  expect(await screen.findByRole('status')).toHaveTextContent('订阅下载失败');
+  await user.click(screen.getByRole('button', { name: '导入新订阅' }));
+  expect(await screen.findByText('机场订阅：新机场')).toBeVisible();
+  expect(screen.getByRole('button', { name: '应用代理链' })).toBeDisabled();
+  expect(JSON.parse(localStorage.getItem('cm:subscription-chain') ?? 'null')).toEqual({
+    id: 'chain',
+    relay: 'Tokyo',
+    exit: 'Webshare',
+  });
+});
+
+it('selects the new exit and applies it to the existing account proxy only on request', async () => {
+  vi.mocked(invoke)
+    .mockResolvedValueOnce(current)
+    .mockResolvedValueOnce({ ...current, exits: ['Webshare', 'New'] })
+    .mockResolvedValueOnce({ id: 'chain' });
+  const { user } = existingChain();
+  await user.click(await screen.findByRole('button', { name: 'Clash 订阅代理链' }));
+  await user.click(await screen.findByRole('button', { name: '添加 Webshare 出口' }));
+  await user.type(screen.getByLabelText('新出口名称'), 'New');
+  await user.type(screen.getByLabelText('代理用户名'), 'unit');
+  await user.type(screen.getByLabelText('代理密码'), crypto.randomUUID());
+  await user.click(screen.getByRole('button', { name: '保存新出口' }));
+  expect(await screen.findByRole('status')).toHaveTextContent('已选中新出口');
+  expect(vi.mocked(invoke)).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(localStorage.getItem('cm:subscription-chain') ?? 'null').exit).toBe('Webshare');
+  await user.click(screen.getByRole('button', { name: '应用代理链' }));
+  expect(invoke).toHaveBeenLastCalledWith('subscription_chain', {
+    action: { kind: 'apply', id: 'chain', relay: 'Tokyo', exit: 'New' },
+  });
+});

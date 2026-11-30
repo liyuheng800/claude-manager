@@ -18,6 +18,16 @@ pub(crate) enum Action {
         profile: String,
     },
     Refresh,
+    ReplaceSubscription {
+        name: String,
+        url: String,
+    },
+    AddExit {
+        name: String,
+        port: u16,
+        username: String,
+        password: String,
+    },
     Apply {
         relay: String,
         exit: String,
@@ -104,6 +114,7 @@ mod mac {
         let exits = catalog::exits(&read(&dir.join("clash-verge.yaml"))?)?;
         Ok(Catalog {
             url: url.into(),
+            source: Some(profile.to_owned()),
             relays,
             exits,
         })
@@ -123,6 +134,14 @@ mod mac {
         let bytes = Zeroizing::new(serde_json::to_vec(&catalog).map_err(|_| "无法编码订阅")?);
         set_generic_password(service, ACCOUNT, &bytes).map_err(|_| "无法保存订阅到钥匙串")?;
         Ok(catalog.summary())
+    }
+
+    fn label(value: &str) -> catalog::Result<&str> {
+        let value = value.trim();
+        if value.is_empty() || value.chars().count() > 80 || value.chars().any(char::is_control) {
+            return Err("请填写 1 到 80 个字符的名称");
+        }
+        Ok(value)
     }
 
     async fn refresh(catalog: &mut Catalog) -> catalog::Result<()> {
@@ -168,6 +187,31 @@ mod mac {
         }
         let mut catalog = catalog.ok_or_else(|| err("请先导入 Clash 订阅"))?;
         match action {
+            Action::ReplaceSubscription { name, url } => {
+                let name = label(&name).map_err(err)?;
+                let url = Url::parse(url.trim())
+                    .ok()
+                    .filter(|u| u.scheme() == "https" && u.host().is_some())
+                    .ok_or_else(|| err("请输入服务商提供的 HTTPS Clash 订阅地址"))?;
+                catalog.url = url.into();
+                catalog.source = Some(name.to_owned());
+                refresh(&mut catalog).await.map_err(err)?;
+                save(service, catalog).map_err(err)
+            }
+            Action::AddExit {
+                name,
+                port,
+                username,
+                password,
+            } => {
+                let name = label(&name).map_err(err)?;
+                if catalog.exits.contains_key(name) {
+                    return Err(err("出口名称已存在，请为新出口填写不同的名称"));
+                }
+                let exit = catalog::webshare(port, &username, &password).map_err(err)?;
+                catalog.exits.insert(name.to_owned(), exit);
+                save(service, catalog).map_err(err)
+            }
             Action::Refresh => {
                 refresh(&mut catalog).await.map_err(err)?;
                 save(service, catalog).map_err(err)
