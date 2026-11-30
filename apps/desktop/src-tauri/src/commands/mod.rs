@@ -12,6 +12,7 @@ pub(crate) mod hypervisor;
 pub(crate) mod licenses;
 pub(crate) mod recovery;
 pub(crate) mod streams;
+pub(crate) mod subscription;
 
 #[cfg(test)]
 mod tests {

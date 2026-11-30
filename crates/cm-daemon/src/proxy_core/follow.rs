@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use cm_instance::{NetStack, ProxyKind};
+use cm_instance::NetStack;
 
 use super::Endpoint;
 
@@ -27,7 +27,7 @@ pub(crate) fn follow(net: &Arc<NetStack>, endpoint: Endpoint) {
             let (Some(config), Some(net)) = (moved, net.upgrade()) else {
                 return;
             };
-            net.set_upstream(config.clone(), ProxyKind::Relay);
+            net.set_upstream(config.clone(), endpoint.kind);
             current = config;
         }
     });

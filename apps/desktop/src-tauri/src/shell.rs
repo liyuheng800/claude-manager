@@ -122,6 +122,7 @@ pub(crate) fn run() -> ExitCode {
         .manage(DesktopSessions::new())
         .manage(desktop::DesktopIcons::default())
         .invoke_handler(tauri::generate_handler![
+            crate::commands::subscription::subscription_chain,
             daemon::rpc,
             daemon::events_subscribe,
             daemon::connection_state,

@@ -29,6 +29,10 @@ image = { workspace = true, features = ["ico", "png", "tiff"] }
 jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+cm-proxy-link.workspace = true
+serde_yaml_ng = "0.10"
+reqwest.workspace = true
+zeroize.workspace = true
 sys-locale.workspace = true
 # tauri-build compares this list, not the per-target one, with `macOSPrivateApi`; the
 # feature only changes macOS code.
@@ -51,6 +55,7 @@ tracing = { workspace = true, features = ["log"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2.workspace = true
+security-framework.workspace = true
 nix = { workspace = true, features = ["fs", "user"] }
 objc2.workspace = true
 objc2-app-kit = { workspace = true, features = ["NSAccessibility", "NSApplication", "NSAttributedString", "NSBezierPath", "NSBitmapImageRep", "NSColor", "NSColorSpace", "NSDockTile", "NSFont", "NSFontDescriptor", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSMenu", "NSMenuItem", "NSParagraphStyle", "NSResponder", "NSRunningApplication", "NSStringDrawing", "NSText", "NSTextInputContext", "NSWindow", "NSWorkspace", "NSPasteboard", "NSPasteboardItem"] }

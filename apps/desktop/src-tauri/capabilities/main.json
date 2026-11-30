@@ -15,6 +15,7 @@
     "core:window:allow-is-maximized",
     "core:window:allow-set-content-protected",
     "log:allow-log",
+    "allow-subscription-chain",
     "allow-rpc",
     "allow-events-subscribe",
     "allow-connection-state",

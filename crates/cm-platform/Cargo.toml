@@ -12,6 +12,8 @@ workspace = true
 [features]
 # `CM_FAKE_CHATS`, which only the daemon's simulated runtime reads (cm-daemon's `fake`).
 fake = []
+# An explicitly packaged developer build always has a separate daemon, data and Keychain.
+dev-bundle = []
 
 [dependencies]
 cm-model.workspace = true

@@ -19,7 +19,7 @@ pub(super) fn exit_ip_error(
     } else {
         tracing::info!(proxy = label, error = %Chain(&error), "a proxy check failed");
     }
-    let is_relay = kind == ProxyKind::Relay;
+    let is_relay = kind.is_relay();
     match &error {
         ExitIpError::Proxy(failure) if is_relay => relay_connect_error(failure, label),
         ExitIpError::Proxy(failure) => connect_error(failure, label),

@@ -57,6 +57,14 @@ pub enum ProxyKind {
     /// resolver) does decides: an answer through the relay is health, any failure to get one
     /// is a proxy fault, and probes ask that resolver a question.
     Relay,
+    /// A chained HTTP CONNECT exit. Its resolver and health probe use DNS over HTTPS.
+    HttpChain,
+}
+
+impl ProxyKind {
+    pub fn is_relay(self) -> bool {
+        matches!(self, Self::Relay | Self::HttpChain)
+    }
 }
 
 /// The SOCKS5 proxy that carries all guest traffic.

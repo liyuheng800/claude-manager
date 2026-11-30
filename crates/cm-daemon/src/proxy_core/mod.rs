@@ -50,17 +50,14 @@ pub(crate) struct ProxyCores {
 #[derive(Debug)]
 pub(crate) struct Endpoint {
     pub(crate) config: ProxyConfig,
+    pub(crate) kind: ProxyKind,
     pub(crate) lease: Option<CoreLease>,
 }
 
 impl Endpoint {
     /// How the network gateway should judge failures through it.
     pub(crate) fn kind(&self) -> ProxyKind {
-        if self.lease.is_some() {
-            ProxyKind::Relay
-        } else {
-            ProxyKind::Server
-        }
+        self.kind
     }
 }
 
@@ -248,6 +245,7 @@ impl ProxyCores {
             Upstream::Socks(config) => {
                 return Ok(Endpoint {
                     config,
+                    kind: ProxyKind::Server,
                     lease: None,
                 });
             }
@@ -258,8 +256,16 @@ impl ProxyCores {
             node: core.key,
         };
         let node = Node::of(&core.spec);
+        let http_chain = core.spec.summary().protocol == cm_model::ProxyProtocol::Http
+            && core.spec.value()["outbounds"]
+                .as_array()
+                .is_some_and(|list| list.len() > 1);
         drop(core);
-        self.acquire_node(key, node).await
+        let mut endpoint = self.acquire_node(key, node).await?;
+        if http_chain {
+            endpoint.kind = ProxyKind::HttpChain;
+        }
+        Ok(endpoint)
     }
 
     async fn acquire_node(&self, key: CoreKey, node: Node) -> Result<Endpoint, ApiError> {
@@ -278,6 +284,7 @@ impl ProxyCores {
         };
         result.map(|config| Endpoint {
             config,
+            kind: ProxyKind::Relay,
             lease: Some(lease),
         })
     }

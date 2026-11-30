@@ -2,6 +2,7 @@
 //! reached over TCP through the proxy. Nothing is ever resolved on the host.
 
 mod cache;
+pub(crate) mod doh;
 mod hints;
 mod local;
 mod message;

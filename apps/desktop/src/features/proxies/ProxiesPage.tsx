@@ -6,6 +6,7 @@ import { useInstances, useProxies } from '@/ipc/queries';
 import type { ProxyServer } from '@/ipc/types';
 import { SkeletonRows } from '@/lib/motion/SkeletonRows';
 import { useListMotion } from '@/lib/motion/useListMotion';
+import { detectHost, isMac } from '@/lib/platform';
 import { Button } from '@/ui/Button';
 import { EmptyState } from '@/ui/EmptyState';
 import { ListGroup } from '@/ui/List';
@@ -14,6 +15,7 @@ import { PageLayout } from '@/ui/PageLayout';
 import { DeleteProxyDialog } from './DeleteProxyDialog';
 import styles from './ProxiesPage.module.css';
 import { ProxyRow } from './ProxyRow';
+import { SubscriptionChain } from './SubscriptionChain';
 import { useProxyTests } from './useProxyTests';
 
 export function ProxiesPage() {
@@ -53,6 +55,7 @@ export function ProxiesPage() {
         />
       }
     >
+      {proxies && isMac() && detectHost() === 'tauri' && <SubscriptionChain proxies={proxies} />}
       {proxies === undefined && <SkeletonRows label={t('common.loading')} lead="dot" />}
       {proxies !== undefined && motion.entries.length === 0 && (
         <EmptyState

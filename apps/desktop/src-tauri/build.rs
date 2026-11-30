@@ -2,6 +2,7 @@
 // capability can call it: the main window most, a desktop window (`desktop-*`) its own few;
 // any other window none.
 const COMMANDS: &[&str] = &[
+    "subscription_chain",
     "rpc",
     "events_subscribe",
     "connection_state",

@@ -305,6 +305,7 @@ async fn a_check_through_the_engine_never_blames_the_destination() {
     let (exit, geolocation) = services();
     let endpoint = crate::proxy_core::Endpoint {
         config: socks.proxy(),
+        kind: ProxyKind::Server,
         lease: None,
     };
     // A SOCKS5 server refusing the destination is the destination's doing…

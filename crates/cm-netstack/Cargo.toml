@@ -16,6 +16,8 @@ test-util = []
 [dependencies]
 async-trait.workspace = true
 bytes.workspace = true
+reqwest.workspace = true
+webpki-root-certs.workspace = true
 futures.workspace = true
 hickory-proto.workspace = true
 libc.workspace = true

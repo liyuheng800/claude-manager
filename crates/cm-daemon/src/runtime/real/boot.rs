@@ -14,7 +14,7 @@ use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
-use cm_instance::{InstanceError, ProxyKind};
+use cm_instance::InstanceError;
 use cm_model::Instance;
 use cm_proto::{ApiError, BootPhase, ErrorCode};
 use tokio_util::sync::CancellationToken;
@@ -111,11 +111,11 @@ async fn check_proxy(
             );
             Ok(())
         }
-        Ok(Err(error)) if kind == ProxyKind::Relay => Err(proxy_check::relay_connect_error(
+        Ok(Err(error)) if kind.is_relay() => Err(proxy_check::relay_connect_error(
             &error,
             proxy.name.as_str(),
         )),
-        Err(_) if kind == ProxyKind::Relay => Err(proxy_check::relay_timeout(proxy.name.as_str())),
+        Err(_) if kind.is_relay() => Err(proxy_check::relay_timeout(proxy.name.as_str())),
         Ok(Err(error)) if error.is_auth_failure() || error.is_proxy_fault() => {
             Err(proxy_check::connect_error(&error, proxy.name.as_str()))
         }

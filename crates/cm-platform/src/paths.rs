@@ -37,7 +37,11 @@ pub enum PathsError {
 /// the default: development for debug builds and production for release builds.
 pub fn profile_from_env() -> Result<Profile, PathsError> {
     if crate::overrides::is_installed_app() {
-        return Ok(Profile::Prod);
+        return Ok(if cfg!(feature = "dev-bundle") {
+            Profile::Dev
+        } else {
+            Profile::Prod
+        });
     }
     match env_override(EnvOverride::Profile) {
         Some(value) => match value.to_str() {

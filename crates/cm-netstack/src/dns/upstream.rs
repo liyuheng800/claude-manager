@@ -113,6 +113,16 @@ struct Resolver {
 
 impl Resolver {
     async fn exchange(&self, query: &[u8]) -> Result<Vec<u8>, ExchangeError> {
+        if self.dialer.uses_https_dns() {
+            if self.connections.lock().is_none() {
+                return Err(ExchangeError::Closed);
+            }
+            return self
+                .dialer
+                .https_dns(self.addr, query)
+                .await
+                .map_err(|_| ExchangeError::Unreachable);
+        }
         let (connection, is_new) = self.pick().ok_or(ExchangeError::Closed)?;
         match connection.exchange(query).await {
             // A pooled connection may have died while idle: retry once on a new one.

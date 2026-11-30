@@ -18,6 +18,7 @@ const PROBE_ANSWER_TIMEOUT: Duration = Duration::from_secs(5);
 /// there is no client at all, and every attempt fails before anything is dialed.
 pub(crate) struct Dialer {
     client: Option<Socks5>,
+    doh: Option<reqwest::Client>,
     kind: ProxyKind,
     /// Where a relay's failures count against the proxy: the first resolver.
     probe_target: SocketAddrV4,
@@ -36,7 +37,12 @@ impl Dialer {
             Some((config, kind)) => (Some(Socks5::new(config)), kind),
             None => (None, ProxyKind::Server),
         };
+        let doh = client
+            .as_ref()
+            .filter(|_| kind == ProxyKind::HttpChain)
+            .and_then(|socks| crate::dns::doh::client(socks.config()));
         Self {
+            doh,
             client,
             kind,
             probe_target,
@@ -59,6 +65,20 @@ impl Dialer {
 
     pub(crate) fn epoch(&self) -> u64 {
         self.epoch
+    }
+
+    pub(crate) fn uses_https_dns(&self) -> bool {
+        self.kind == ProxyKind::HttpChain
+    }
+
+    pub(crate) async fn https_dns(&self, dst: SocketAddrV4, wire: &[u8]) -> io::Result<Vec<u8>> {
+        let result = crate::dns::doh::exchange(self.doh.as_ref(), dst, wire).await;
+        if result.is_ok() {
+            self.answered(dst);
+        } else {
+            self.unanswered(dst);
+        }
+        result
     }
 
     pub(crate) fn has_upstream(&self) -> bool {
@@ -86,6 +106,26 @@ impl Dialer {
             return Err(no_upstream());
         };
         let started = Instant::now();
+        if self.uses_https_dns() {
+            // A fresh DNS answer verifies the exit beyond Xray's local SOCKS handshake.
+            let [hi, lo] = probe_id().to_be_bytes();
+            let query = [hi, lo, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 1];
+            let result = self.https_dns(dst, &query).await;
+            self.health.record_probe(
+                self.epoch,
+                if result.is_ok() {
+                    Outcome::Success
+                } else {
+                    Outcome::ProxyFault
+                },
+            );
+            return result
+                .map(|_| started.elapsed())
+                .map_err(|source| ConnectError::ProxyIo {
+                    stage: Stage::ConnectReply,
+                    source,
+                });
+        }
         let mut result = client.connect(dst).await;
         if self.kind == ProxyKind::Relay
             && let Ok(stream) = &mut result
@@ -121,7 +161,7 @@ impl Dialer {
     }
 
     fn judges(&self, dst: SocketAddrV4) -> bool {
-        self.kind == ProxyKind::Relay && dst == self.probe_target
+        self.kind.is_relay() && dst == self.probe_target
     }
 
     /// A relay may accept a CONNECT before it has reached the server behind it, so its
@@ -130,8 +170,12 @@ impl Dialer {
     /// server is unusable.
     fn outcome<T>(&self, dst: SocketAddrV4, result: &Result<T, ConnectError>) -> Outcome {
         match (self.kind, Outcome::of(result)) {
-            (ProxyKind::Relay, Outcome::Success) => Outcome::Neutral,
-            (ProxyKind::Relay, Outcome::Neutral) if dst == self.probe_target => Outcome::ProxyFault,
+            (ProxyKind::Relay | ProxyKind::HttpChain, Outcome::Success) => Outcome::Neutral,
+            (ProxyKind::Relay | ProxyKind::HttpChain, Outcome::Neutral)
+                if dst == self.probe_target =>
+            {
+                Outcome::ProxyFault
+            }
             (_, outcome) => outcome,
         }
     }

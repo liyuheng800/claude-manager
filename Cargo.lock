@@ -1223,6 +1223,7 @@ dependencies = [
  "cm-model",
  "cm-platform",
  "cm-proto",
+ "cm-proxy-link",
  "futures",
  "image",
  "jiff",
@@ -1233,8 +1234,11 @@ dependencies = [
  "objc2-foundation",
  "objc2-user-notifications",
  "pretty_assertions",
+ "reqwest",
+ "security-framework",
  "serde",
  "serde_json",
+ "serde_yaml_ng",
  "sys-locale",
  "tauri",
  "tauri-build",
@@ -1255,6 +1259,7 @@ dependencies = [
  "webview2-com",
  "windows",
  "windows-sys 0.61.2",
+ "zeroize",
 ]
 
 [[package]]
@@ -1444,12 +1449,14 @@ dependencies = [
  "lru",
  "parking_lot",
  "proptest",
+ "reqwest",
  "smoltcp",
  "socket2",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
  "tracing",
+ "webpki-root-certs",
  "windows-sys 0.61.2",
  "zeroize",
 ]
@@ -6302,6 +6309,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "ryu"
+version = "1.0.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
+
+[[package]]
 name = "salsa20"
 version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6635,6 +6648,19 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.9",
+]
+
+[[package]]
+name = "serde_yaml_ng"
+version = "0.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7b4db627b98b36d4203a7b458cf3573730f2bb591b28871d916dfa9efabfd41f"
+dependencies = [
+ "indexmap 2.14.2",
+ "itoa",
+ "ryu",
+ "serde",
+ "unsafe-libyaml",
 ]
 
 [[package]]
@@ -8280,6 +8306,12 @@ dependencies = [
  "crypto-common 0.2.2",
  "ctutils",
 ]
+
+[[package]]
+name = "unsafe-libyaml"
+version = "0.2.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "673aac59facbab8a9007c7f6108d11f63b603f7cabff99fabf650fea5c32b861"
 
 [[package]]
 name = "untrusted"
