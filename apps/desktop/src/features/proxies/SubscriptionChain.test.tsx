@@ -76,23 +76,31 @@ it('keeps the active chain on download error and requires a relay choice even if
   });
 });
 
-it('selects the new exit and applies it to the existing account proxy only on request', async () => {
+it('lists all added exits, preselects the latest, and applies the chosen record on request', async () => {
   vi.mocked(invoke)
     .mockResolvedValueOnce(current)
-    .mockResolvedValueOnce({ ...current, exits: ['Webshare', 'New'] })
+    .mockResolvedValueOnce({ ...current, exits: ['Webshare', 'A'] })
+    .mockResolvedValueOnce({ ...current, exits: ['Webshare', 'A', 'B'] })
     .mockResolvedValueOnce({ id: 'chain' });
   const { user } = existingChain();
   await user.click(await screen.findByRole('button', { name: 'Clash 订阅代理链' }));
-  await user.click(await screen.findByRole('button', { name: '添加 Webshare 出口' }));
-  await user.type(screen.getByLabelText('新出口名称'), 'New');
-  await user.type(screen.getByLabelText('代理用户名'), 'unit');
-  await user.type(screen.getByLabelText('代理密码'), crypto.randomUUID());
-  await user.click(screen.getByRole('button', { name: '保存新出口' }));
-  expect(await screen.findByRole('status')).toHaveTextContent('已选中新出口');
-  expect(vi.mocked(invoke)).toHaveBeenCalledTimes(2);
+  for (const name of ['A', 'B']) {
+    await user.click(await screen.findByRole('button', { name: '添加 IP 出口' }));
+    await user.type(screen.getByLabelText('新出口名称'), name);
+    await user.type(screen.getByLabelText('代理用户名'), 'unit');
+    await user.type(screen.getByLabelText('代理密码'), crypto.randomUUID());
+    await user.click(screen.getByRole('button', { name: '保存新出口' }));
+    expect(await screen.findByRole('button', { name: /固定最终出口/ })).toHaveTextContent(name);
+  }
+  await user.click(screen.getByRole('button', { name: /固定最终出口/ }));
+  for (const name of ['Webshare', 'A', 'B']) {
+    expect(screen.getByRole('option', { name })).toBeVisible();
+  }
+  await user.click(screen.getByRole('option', { name: 'A' }));
+  expect(invoke).toHaveBeenCalledTimes(3);
   expect(JSON.parse(localStorage.getItem('cm:subscription-chain') ?? 'null').exit).toBe('Webshare');
   await user.click(screen.getByRole('button', { name: '应用代理链' }));
   expect(invoke).toHaveBeenLastCalledWith('subscription_chain', {
-    action: { kind: 'apply', id: 'chain', relay: 'Tokyo', exit: 'New' },
+    action: { kind: 'apply', id: 'chain', relay: 'Tokyo', exit: 'A' },
   });
 });

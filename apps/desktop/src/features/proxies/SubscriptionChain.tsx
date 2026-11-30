@@ -110,7 +110,7 @@ export function SubscriptionChain({ proxies }: { proxies: ProxyServer[] }) {
                     setEditor('addExit');
                   }}
                 >
-                  添加 Webshare 出口
+                  添加 IP 出口
                 </Button>
               </div>
               {editor && (
