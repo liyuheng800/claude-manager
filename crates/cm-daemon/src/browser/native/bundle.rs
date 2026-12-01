@@ -104,7 +104,7 @@ impl Bundle {
         Self::load(
             &root,
             &programs.join("cm-browser-launcher"),
-            SigningIdentity::current()?,
+            SigningIdentity::for_bundled_browser()?,
             false,
         )
     }
@@ -424,6 +424,22 @@ fn scan(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    #[ignore = "requires the installed signed browser components and dev-bundle feature"]
+    fn check_development_browser_bundle() {
+        let contents =
+            PathBuf::from(std::env::var_os("CM_TEST_DEV_CONTENTS").expect("dev bundle Contents"));
+        let signer = SigningIdentity::for_bundled_browser().unwrap();
+        assert!(signer.verify(Path::new("/bin/sh")).is_err());
+        Bundle::load(
+            &contents.join("Resources/browser"),
+            &contents.join("MacOS/cm-browser-launcher"),
+            signer,
+            false,
+        )
+        .expect("check signed browser core and inventory");
+    }
+
     #[test]
     fn asset_names_cannot_escape_or_alias_the_inventory() {
         for path in ["", "/tmp/core", "../core", "core/../../tmp", "./core"] {

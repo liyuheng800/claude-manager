@@ -25,6 +25,23 @@ impl SigningIdentity {
         verified_identity(OsStr::new(&std::process::id().to_string()))
     }
 
+    /// Production browser components share the daemon's signer. The ad-hoc dev bundle
+    /// ships the original v0.1.54 browser and launcher and pins their leaf certificate.
+    pub fn for_bundled_browser() -> io::Result<Self> {
+        #[cfg(not(feature = "dev-bundle"))]
+        {
+            Self::current()
+        }
+        #[cfg(feature = "dev-bundle")]
+        {
+            Ok(Self([
+                0xe1, 0x50, 0x52, 0x19, 0x82, 0xa6, 0xaa, 0x9d, 0xae, 0x94, 0xa8, 0x1d, 0xb7, 0xf6,
+                0x28, 0x4c, 0x19, 0xdc, 0xee, 0xcb, 0xa7, 0x73, 0xce, 0x1f, 0x77, 0xb4, 0x6a, 0x47,
+                0x30, 0xa2, 0x7a, 0xb5,
+            ]))
+        }
+    }
+
     pub fn verify(&self, path: &Path) -> io::Result<()> {
         if Self::for_signed_file(path)? != *self {
             return Err(io::Error::other("browser code signing identity mismatch"));
